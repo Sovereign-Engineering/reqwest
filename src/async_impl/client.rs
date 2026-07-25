@@ -238,6 +238,8 @@ struct Config {
         target_os = "watchos",
     ))]
     interface: Option<String>,
+    #[cfg(any(target_os = "android", target_os = "fuchsia", target_os = "linux"))]
+    so_mark: Option<u32>,
     nodelay: bool,
     #[cfg(feature = "cookies")]
     cookie_store: Option<Arc<dyn cookie::CookieStore>>,
@@ -365,6 +367,8 @@ impl ClientBuilder {
                     target_os = "watchos",
                 ))]
                 interface: None,
+                #[cfg(any(target_os = "android", target_os = "fuchsia", target_os = "linux"))]
+                so_mark: None,
                 nodelay: true,
                 hickory_dns: cfg!(feature = "hickory-dns"),
                 #[cfg(feature = "cookies")]
@@ -922,6 +926,8 @@ impl ClientBuilder {
         connector_builder.set_keepalive(config.tcp_keepalive);
         connector_builder.set_keepalive_interval(config.tcp_keepalive_interval);
         connector_builder.set_keepalive_retries(config.tcp_keepalive_retries);
+        #[cfg(any(target_os = "android", target_os = "fuchsia", target_os = "linux"))]
+        connector_builder.set_so_mark(config.so_mark);
         #[cfg(any(target_os = "android", target_os = "fuchsia", target_os = "linux"))]
         connector_builder.set_tcp_user_timeout(config.tcp_user_timeout);
 
@@ -1744,6 +1750,39 @@ impl ClientBuilder {
     ))]
     pub fn interface(mut self, interface: &str) -> ClientBuilder {
         self.config.interface = Some(interface.to_string());
+        self
+    }
+
+    /// Set the mark on connection sockets.
+    ///
+    /// This option is only available on the following operating systems:
+    ///
+    /// - Android
+    /// - Fuchsia
+    /// - Linux
+    ///
+    /// This uses the [`SO_MARK`][man-7-socket] socket option. The mark can be
+    /// matched by policy routing rules and packet filters. Setting it requires
+    /// the `CAP_NET_ADMIN` capability.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// # fn doc() -> Result<(), reqwest::Error> {
+    /// let client = reqwest::Client::builder()
+    ///     .so_mark(10)
+    ///     .build()?;
+    /// # Ok(())
+    /// # }
+    /// ```
+    ///
+    /// [man-7-socket]: https://man7.org/linux/man-pages/man7/socket.7.html
+    #[cfg(any(target_os = "android", target_os = "fuchsia", target_os = "linux"))]
+    pub fn so_mark<M>(mut self, mark: M) -> ClientBuilder
+    where
+        M: Into<Option<u32>>,
+    {
+        self.config.so_mark = mark.into();
         self
     }
 
@@ -2847,6 +2886,11 @@ impl Config {
         ))]
         if let Some(ref v) = self.interface {
             f.field("interface", v);
+        }
+
+        #[cfg(any(target_os = "android", target_os = "fuchsia", target_os = "linux"))]
+        if let Some(so_mark) = self.so_mark {
+            f.field("so_mark", &so_mark);
         }
 
         if self.nodelay {

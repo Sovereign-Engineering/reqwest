@@ -721,6 +721,23 @@ impl ClientBuilder {
         self.with_inner(move |inner| inner.interface(interface))
     }
 
+    /// Set the mark on sockets by `SO_MARK`.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// let client = reqwest::blocking::Client::builder()
+    ///     .so_mark(10)
+    ///     .build().unwrap();
+    /// ```
+    #[cfg(any(target_os = "android", target_os = "fuchsia", target_os = "linux"))]
+    pub fn so_mark<M>(self, mark: M) -> ClientBuilder
+    where
+        M: Into<Option<u32>>,
+    {
+        self.with_inner(move |inner| inner.so_mark(mark))
+    }
+
     /// Set that all sockets have `SO_KEEPALIVE` set with the supplied duration.
     ///
     /// If `None`, the option will not be set.

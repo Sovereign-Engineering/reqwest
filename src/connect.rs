@@ -457,6 +457,18 @@ where {
     }
 
     #[cfg(any(target_os = "android", target_os = "fuchsia", target_os = "linux"))]
+    pub(crate) fn set_so_mark(&mut self, mark: Option<u32>) {
+        match &mut self.inner {
+            #[cfg(feature = "__native-tls")]
+            Inner::NativeTls(http, _tls) => http.set_mark(mark),
+            #[cfg(feature = "__rustls")]
+            Inner::RustlsTls { http, .. } => http.set_mark(mark),
+            #[cfg(not(feature = "__tls"))]
+            Inner::Http(http) => http.set_mark(mark),
+        }
+    }
+
+    #[cfg(any(target_os = "android", target_os = "fuchsia", target_os = "linux"))]
     pub(crate) fn set_tcp_user_timeout(&mut self, dur: Option<Duration>) {
         match &mut self.inner {
             #[cfg(feature = "__native-tls")]
